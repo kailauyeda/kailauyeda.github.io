@@ -1,0 +1,53 @@
+
+name: Update publications from ORCID
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-publications:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests pybtex
+
+      - name: Retrieve publications from ORCID
+        run: python scripts/update-publications.py
+
+      - name: Generate Academic Pages Markdown
+        working-directory: markdown_generator
+        run: python pubsFromBib.py
+
+      - name: Commit updated publications
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add markdown_generator/pubs.bib
+          git add markdown_generator/proceedings.bib
+          git add _publications/
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Automatically update publications from ORCID"
+            git push
+          else
+            echo "No publication changes detected."
+          fi
+
